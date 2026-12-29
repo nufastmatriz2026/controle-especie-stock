@@ -1,4 +1,4 @@
-<#
+﻿<#
   Chama a função importar-datacar do Supabase com a chave do agendador (guardada com DPAPI).
   -Acao importar | resumo     -Desde AAAA-MM-DD (opcional, reimporta desde essa data)
   Devolve o JSON da resposta (ok, inseridos, mensagem e, no resumo, texto).

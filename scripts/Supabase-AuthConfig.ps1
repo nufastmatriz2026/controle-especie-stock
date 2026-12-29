@@ -1,4 +1,4 @@
-<#
+﻿<#
   Ajusta só as opções de login do projeto pela Management API do Supabase, usando a chave
   que o Supabase CLI guardou no Gerenciador de Credenciais do Windows (nunca exibida).
   Sem -Aplicar: só mostra os valores atuais.

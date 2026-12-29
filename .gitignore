@@ -4,3 +4,5 @@ supabase/.branches/
 .env.*
 *.dpapi
 *.log
+.playwright-mcp/
+logs/
