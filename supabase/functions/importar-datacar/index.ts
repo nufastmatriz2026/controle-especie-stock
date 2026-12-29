@@ -86,9 +86,47 @@ async function importar(sb: ReturnType<typeof admin>, origem: string, desde?: st
   return { ok, inseridos, mensagem };
 }
 
+type Fat = { fat_dia: number | null; dinheiro_dia: number | null; fat_mes: number | null; dinheiro_mes: number | null };
+
+/** Faturamento (peças + serviços) e dinheiro recebido, pelo resumo da empresa do Datacar. */
+async function resumoEmpresa(cod: string, dtIni: string, dtFim: string) {
+  const token = Deno.env.get(`DATACAR_TOKEN_${cod}`);
+  if (!token) throw new Error(`chave do Datacar da loja ${cod} não cadastrada`);
+  const q = new URLSearchParams({ token, codEmp: cod, idOperador: OPERADOR, dtIni, dtFim });
+  for (let t = 1; t <= 3; t++) {
+    const r = await fetch(`${BASE}/resumoempresa?${q}`);
+    if (r.ok) {
+      const j = await r.json();
+      const d = Array.isArray(j) ? j[0] : j;
+      return { fat: Number(d?.pecasVl ?? 0) + Number(d?.servicosVl ?? 0), dinheiro: Number(d?.especieVlRec ?? 0) };
+    }
+    if (![429, 500, 502, 503, 504].includes(r.status)) throw new Error(`HTTP ${r.status}`);
+    await new Promise((ok) => setTimeout(ok, 1500 * t));
+  }
+  throw new Error("Datacar não respondeu");
+}
+
+/** Venda do dia e acumulado do mês de cada loja (2 consultas por loja). Falha vira null. */
+async function faturamentos(sb: ReturnType<typeof admin>): Promise<Record<string, Fat>> {
+  const hoje = hojeBR();
+  const inicioMes = hoje.slice(0, 8) + "01";
+  const { data: lojas } = await sb.from("lojas").select("id, cod_datacar");
+  const res: Record<string, Fat> = {};
+  await Promise.all((lojas ?? []).map(async (l) => {
+    const [dia, mes] = await Promise.all([
+      resumoEmpresa(l.cod_datacar, hoje, hoje).catch(() => null),
+      resumoEmpresa(l.cod_datacar, inicioMes, hoje).catch(() => null),
+    ]);
+    res[l.id] = { fat_dia: dia?.fat ?? null, dinheiro_dia: dia?.dinheiro ?? null, fat_mes: mes?.fat ?? null, dinheiro_mes: mes?.dinheiro ?? null };
+  }));
+  return res;
+}
+
+const pct = (v: number, t: number | null) => t ? (v / t * 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%" : "—";
+
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-async function resumo(sb: ReturnType<typeof admin>, imp: { ok: boolean; mensagem: string }) {
+async function resumo(sb: ReturnType<typeof admin>, imp: { ok: boolean; mensagem: string }, fat: Record<string, Fat>) {
   const { data: saldos, error } = await sb.rpc("saldos_lojas", { p_data: hojeBR() });
   if (error) throw new Error(error.message);
   const agora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date());
@@ -98,16 +136,20 @@ async function resumo(sb: ReturnType<typeof admin>, imp: { ok: boolean; mensagem
     const saldo = Number(l.saldo);
     total += saldo;
     partes.push(`🏪 *${l.nome}*`, `Saldo: *${brl(saldo)}*${saldo < 0 ? " ⚠️ NEGATIVO" : ""}`,
-      `Hoje: entradas ${brl(Number(l.entradas_dia))} · saídas ${brl(Number(l.saidas_dia))}`, "");
+      `Hoje: entradas ${brl(Number(l.entradas_dia))} · saídas ${brl(Number(l.saidas_dia))}`);
+    const f = fat[l.loja_id];
+    if (f?.fat_dia != null) partes.push(`Venda do dia: ${brl(f.fat_dia)} · em dinheiro ${pct(f.dinheiro_dia ?? 0, f.fat_dia)}`);
+    if (f?.fat_mes != null) partes.push(`Dinheiro no mês: ${brl(f.dinheiro_mes ?? 0)} · ${pct(f.dinheiro_mes ?? 0, f.fat_mes)} do faturamento`);
+    partes.push("");
   }
   partes.push(`💰 *Total das 3 lojas: ${brl(total)}*`);
   if (!imp.ok) partes.push("", `⚠️ Falha ao importar do Datacar: ${imp.mensagem}`);
-  partes.push("", "_Fonte: Datacar via API (vendas em dinheiro) · saídas lançadas no sistema_");
+  partes.push("", "_Fonte: Datacar via API (faturamento e vendas em dinheiro) · saídas lançadas no sistema_");
   return partes.join("\n");
 }
 
 /** Números para o dashboard do WhatsApp: saldos, dia, 7 dias e saídas de hoje por categoria. */
-async function dadosPainel(sb: ReturnType<typeof admin>) {
+async function dadosPainel(sb: ReturnType<typeof admin>, fat: Record<string, Fat>) {
   const hoje = hojeBR();
   const dias = Array.from({ length: 7 }, (_, i) => hojeBR(i - 6));
   const series = await Promise.all(dias.map((d) => sb.rpc("saldos_lojas", { p_data: d }).then((r) => r.data ?? [])));
@@ -123,6 +165,7 @@ async function dadosPainel(sb: ReturnType<typeof admin>) {
     gerado_em: new Date().toISOString(),
     ultima_importacao: ult?.[0] ?? null,
     lojas: atual.map((l: Record<string, unknown>) => ({
+      ...(fat[l.loja_id as string] ?? {}),
       id: l.loja_id, nome: l.nome, saldo: Number(l.saldo), entradas: Number(l.entradas_dia), saidas: Number(l.saidas_dia),
       vendas_dinheiro: (movs ?? []).filter((m) => m.loja_id === l.loja_id && m.origem === "crm").reduce((s, m) => s + Number(m.valor), 0),
       serie: dias.map((d, i) => d < String(inicio[l.loja_id as string]) ? null : Number(series[i].find((x: Record<string, unknown>) => x.loja_id === l.loja_id)?.saldo ?? 0)),
@@ -149,7 +192,8 @@ Deno.serve(async (req) => {
   if (acao === "resumo") {
     if (!ehAdmin) return json({ erro: "não autorizado" }, 403);
     const imp = await importar(sb, quem.tipo === "cron" ? "relatorio" : "manual");
-    return json({ ...imp, texto: await resumo(sb, imp), dados: await dadosPainel(sb) });
+    const fat = await faturamentos(sb);
+    return json({ ...imp, texto: await resumo(sb, imp, fat), dados: await dadosPainel(sb, fat) });
   }
   return json({ erro: "ação desconhecida" }, 400);
 });

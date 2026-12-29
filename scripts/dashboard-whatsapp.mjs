@@ -21,12 +21,15 @@ const total = D.lojas.reduce((s, l) => s + l.saldo, 0);
 const totE = D.lojas.reduce((s, l) => s + l.entradas, 0);
 const totS = D.lojas.reduce((s, l) => s + l.saidas, 0);
 
-function anel(p, cor) {
-  const r = 30, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, p));
-  return `<svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="${r}" fill="none" stroke="#243049" stroke-width="8"/>
-    ${v > 0 ? "" : "<!--"}<circle cx="38" cy="38" r="${r}" fill="none" stroke="${cor}" stroke-width="8" stroke-linecap="round"
-      stroke-dasharray="${(c * v).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 38 38)"/>${v > 0 ? "" : "-->"}
-    <text x="38" y="43" text-anchor="middle" font-size="15" font-weight="700" fill="#e8edf7">${Math.round(v * 100)}%</text></svg>`;
+const pctTxt = (v, t) => t ? (v / t * 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%" : "—";
+/** Anel: quanto da venda do dia entrou em dinheiro (arco proporcional real). */
+function anel(v, t, cor) {
+  const r = 34, c = 2 * Math.PI * r, p = t ? Math.max(0, Math.min(1, v / t)) : 0;
+  return `<svg width="88" height="88" viewBox="0 0 88 88"><circle cx="44" cy="44" r="${r}" fill="none" stroke="#243049" stroke-width="8"/>
+    ${p > 0 ? "" : "<!--"}<circle cx="44" cy="44" r="${r}" fill="none" stroke="${cor}" stroke-width="8" stroke-linecap="round"
+      stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 44 44)"/>${p > 0 ? "" : "-->"}
+    <text x="44" y="47" text-anchor="middle" font-size="16" font-weight="800" fill="#e8edf7">${pctTxt(v, t)}</text>
+    <text x="44" y="62" text-anchor="middle" font-size="10" fill="#8b97b0">em dinheiro</text></svg>`;
 }
 function spark(serie, cor) {
   const pts = serie.map((v, i) => [i, v]).filter(([, v]) => v !== null);
@@ -43,7 +46,7 @@ function spark(serie, cor) {
     <circle cx="${xy.at(-1)[0]}" cy="${xy.at(-1)[1]}" r="4" fill="${cor}"/></svg>`;
 }
 function barras() {
-  const W = 920, H = 230, m = { l: 60, r: 10, t: 30, b: 34 };
+  const W = 920, H = 170, m = { l: 60, r: 10, t: 30, b: 34 };
   const mx = Math.max(1, ...D.lojas.flatMap((l) => [l.entradas, l.saidas]));
   const escala = (v) => (v / mx) * (H - m.t - m.b);
   const banda = (W - m.l - m.r) / D.lojas.length, bw = Math.min(70, banda * 0.28);
@@ -84,13 +87,18 @@ h1{margin:0;font-size:34px;letter-spacing:-.01em} .sub{color:#8b97b0;font-size:1
 .card{background:#141b2d;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:24px 26px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .total{background:linear-gradient(140deg,#3a2012 0%,#141b2d 60%);border-color:rgba(231,102,36,.45);display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
 .rot{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:#8b97b0;font-weight:700}
-.total .v{font-size:64px;font-weight:800;letter-spacing:-.02em;color:#ffd2b8;margin-top:6px;font-variant-numeric:tabular-nums}
+.total .v{font-size:56px;font-weight:800;letter-spacing:-.02em;color:#ffd2b8;margin-top:6px;font-variant-numeric:tabular-nums}
 .total .lado{display:grid;gap:14px;text-align:right;font-size:17px;color:#8b97b0}
 .total .lado b{display:block;font-size:26px;color:#e8edf7;font-variant-numeric:tabular-nums}
 .lojas{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}
-.loja .topo{display:flex;justify-content:space-between;align-items:flex-start}
+.loja .topo{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .loja .nome{font-size:19px;font-weight:700;display:flex;align-items:center;gap:9px} .loja .nome i{width:12px;height:12px;border-radius:4px;background:var(--c)}
-.loja .v{font-size:34px;font-weight:800;margin:6px 0 12px;font-variant-numeric:tabular-nums} .loja .v.neg{color:#ff7b7c}
+.loja .nome{margin-bottom:12px} .loja .v{font-size:25px;font-weight:800;margin:2px 0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mini{font-size:14px;color:#8b97b0} .mini b{color:#e8edf7;font-variant-numeric:tabular-nums}
+.mes{border-top:1px solid rgba(255,255,255,.08);margin:14px 0 12px;padding-top:12px}
+.mesv{display:flex;align-items:center;justify-content:space-between;margin:4px 0 2px} .mesv b{font-size:22px;font-variant-numeric:tabular-nums}
+.pill{background:color-mix(in srgb,var(--c) 22%,transparent);color:#e8edf7;border:1px solid var(--c);border-radius:99px;padding:4px 12px;font-size:16px;font-weight:800}
+.linhas b.neg{color:#ff7b7c}
 .linhas{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:14px;color:#8b97b0;margin-bottom:12px}
 .linhas b{display:block;font-size:17px;color:#e8edf7;font-variant-numeric:tabular-nums}
 .linhas b.e{color:#7db8f7} .linhas b.s{color:#f5a272}
@@ -98,7 +106,7 @@ h1{margin:0;font-size:34px;letter-spacing:-.01em} .sub{color:#8b97b0;font-size:1
 .duas{display:grid;grid-template-columns:1fr;gap:18px}
 h3{margin:0 0 4px;font-size:20px} .h3sub{color:#8b97b0;font-size:14px;margin-bottom:14px}
 .leg{display:flex;gap:22px;font-size:15px;color:#8b97b0;margin-top:6px} .leg span{display:flex;align-items:center;gap:8px} .leg i{width:13px;height:13px;border-radius:4px;background:var(--c)}
-.hb{display:grid;grid-template-columns:210px 1fr 150px;gap:14px;align-items:center;margin:10px 0;font-size:17px}
+.hb{display:grid;grid-template-columns:210px 1fr 150px;gap:14px;align-items:center;margin:8px 0;font-size:17px}
 .trilho{height:14px;background:#243049;border-radius:7px;overflow:hidden} .trilho i{display:block;height:100%;background:#e76624;border-radius:7px}
 .hb b{text-align:right;font-variant-numeric:tabular-nums} .nada{color:#8b97b0;font-size:17px;padding:8px 0}
 .alertas{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px} .st{padding:8px 14px;border-radius:99px;font-size:15px;font-weight:700}
@@ -110,18 +118,22 @@ footer b{color:#e8edf7}
 <div class="card total"><div><div class="rot">Total em caixa · 3 lojas</div><div class="v">${brl(total)}</div>${alertas.length ? `<div class="alertas">${alertas.join("")}</div>` : ""}</div>
   <div class="lado"><div>Entradas hoje<b style="color:#7db8f7">${brl(totE)}</b></div><div>Saídas hoje<b style="color:#f5a272">${brl(totS)}</b></div></div></div>
 <div class="lojas">${D.lojas.map((l, i) => `<div class="card loja" style="--c:${CORES[i]}">
-  <div class="topo"><div><div class="nome"><i></i>${esc(l.nome)}</div><div class="v ${l.saldo < 0 ? "neg" : ""}">${brl(l.saldo)}</div></div>
-  ${anel(total > 0 ? Math.max(l.saldo, 0) / total : 0, CORES[i])}</div>
-  <div class="linhas"><div>Entradas<b class="e">${brl(l.entradas)}</b></div><div>Saídas<b class="s">${brl(l.saidas)}</b></div></div>
-  ${spark(l.serie, CORES[i])}</div>`).join("")}</div>
+  <div class="nome"><i></i>${esc(l.nome)}</div>
+  <div class="topo"><div><div class="mini">Venda do dia</div><div class="v">${l.fat_dia == null ? "—" : brl(l.fat_dia)}</div>
+    <div class="mini">Dinheiro hoje <b>${l.dinheiro_dia == null ? "—" : brl(l.dinheiro_dia)}</b></div></div>
+  ${anel(l.dinheiro_dia ?? 0, l.fat_dia, CORES[i])}</div>
+  <div class="mes"><div class="mini">Dinheiro no mês</div><div class="mesv"><b>${l.dinheiro_mes == null ? "—" : brl(l.dinheiro_mes)}</b>
+    <span class="pill">${pctTxt(l.dinheiro_mes ?? 0, l.fat_mes)}</span></div><div class="mini">do faturamento do mês</div></div>
+  <div class="linhas"><div>Saldo em caixa<b class="${l.saldo < 0 ? "neg" : ""}">${brl(l.saldo)}</b></div><div>Saídas hoje<b class="s">${brl(l.saidas)}</b></div></div>
+  </div>`).join("")}</div>
 <div class="duas">
   <div class="card"><h3>Entradas x saídas de hoje</h3><div class="h3sub">Por loja, em R$</div>${barras()}
     <div class="leg"><span style="--c:#338ced"><i></i>Entradas</span><span style="--c:#e76624"><i></i>Saídas</span></div></div>
-  <div class="card"><h3>Saídas de hoje por tipo</h3><div class="h3sub">Depósito, sangria, despesa, vale…</div>${catHtml}</div>
+  <div class="card"><h3>Saídas de hoje por tipo</h3>${catHtml}</div>
 </div>
 
-<footer><div><b>Fonte: Datacar via API</b> · vendas recebidas em dinheiro<br>Saídas: lançadas no sistema de controle de espécie</div>
-<div style="text-align:right">Última importação do Datacar: <b>${ultImp}</b><br>% = participação da loja no total em caixa</div></footer>
+<footer><div><b>Fonte: Datacar via API</b> · faturamento e vendas em dinheiro<br>Saídas: lançadas no sistema de controle de espécie</div>
+<div style="text-align:right">Última importação do Datacar: <b>${ultImp}</b><br>% = venda recebida em dinheiro ÷ faturamento (peças + serviços)</div></footer>
 </div></body></html>`;
 
 const htmlArq = SAIDA.replace(/\.png$/i, ".html");
