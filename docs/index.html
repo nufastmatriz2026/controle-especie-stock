@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Dinheiro em espécie · Stock Pneus</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="tela-login" class="login" hidden>
+  <form id="form-login" class="cartao login-cartao">
+    <div class="marca"><span class="marca-icone">R$</span><div><strong>Stock Pneus</strong><small>Dinheiro em espécie</small></div></div>
+    <label>E-mail<input type="email" id="login-email" autocomplete="username" required></label>
+    <label>Senha<input type="password" id="login-senha" autocomplete="current-password" required></label>
+    <button class="btn primario" type="submit">Entrar</button>
+    <p id="login-erro" class="erro" hidden></p>
+    <p class="dica">Acesso somente para usuários cadastrados pelo administrador.</p>
+  </form>
+</section>
+
+<!-- APLICATIVO -->
+<div id="app" hidden>
+  <header class="topo">
+    <div class="marca"><span class="marca-icone">R$</span><div><strong>Stock Pneus</strong><small>Dinheiro em espécie</small></div></div>
+    <nav class="abas" id="abas">
+      <button data-aba="painel" class="ativa">Painel</button>
+      <button data-aba="lancamentos">Lançamentos</button>
+      <button data-aba="conferencia">Conferência</button>
+      <button data-aba="relatorios">Resumo mensal</button>
+      <button data-aba="config" data-so-admin hidden>Configurações</button>
+    </nav>
+    <div class="usuario">
+      <span id="usuario-nome"></span>
+      <button class="btn link" id="btn-senha">Trocar senha</button>
+      <button class="btn link" id="btn-sair">Sair</button>
+    </div>
+  </header>
+
+  <div class="status" id="status">
+    <span id="status-texto">Carregando…</span>
+    <button class="btn pequeno" id="btn-atualizar">↻ Atualizar agora</button>
+  </div>
+  <div class="aviso-falha" id="aviso-falha" hidden></div>
+
+  <main>
+    <!-- PAINEL -->
+    <section data-painel="painel">
+      <div class="linha-titulo">
+        <h1>Saldos</h1>
+        <label class="inline">Saldo em <input type="date" id="painel-data"></label>
+      </div>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <!-- LANÇAMENTOS -->
+    <section data-painel="lancamentos" hidden>
+      <div class="linha-titulo">
+        <h1>Lançamentos</h1>
+        <button class="btn primario" id="btn-novo" data-pode-lancar>+ Novo lançamento</button>
+      </div>
+      <form class="filtros cartao" id="filtros">
+        <label>Loja<select id="f-loja"></select></label>
+        <label>De<input type="date" id="f-de"></label>
+        <label>Até<input type="date" id="f-ate"></label>
+        <label>Tipo<select id="f-tipo"><option value="">Todos</option><option value="entrada">Entrada</option><option value="saida">Saída</option></select></label>
+        <label>Categoria<select id="f-categoria"><option value="">Todas</option></select></label>
+        <label>Origem<select id="f-origem"><option value="">Todas</option><option value="crm">Datacar</option><option value="manual">Digitado</option></select></label>
+        <div class="filtros-acoes">
+          <button class="btn" type="button" id="btn-csv">Exportar Excel (CSV)</button>
+          <button class="btn" type="button" id="btn-imprimir">Imprimir</button>
+        </div>
+      </form>
+      <div class="titulo-impressao" id="titulo-impressao-lanc"></div>
+      <div class="totais" id="totais-lanc"></div>
+      <div class="tabela-wrap"><table class="tabela" id="tabela-lanc">
+        <thead><tr><th>Data</th><th>Loja</th><th>Tipo</th><th>Categoria</th><th>Descrição</th><th>Responsável</th><th>Origem</th><th class="num">Valor</th><th class="nao-imprimir"></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <!-- CONFERÊNCIA -->
+    <section data-painel="conferencia" hidden>
+      <h1>Conferência do caixa</h1>
+      <form class="cartao conferencia" id="form-conf">
+        <label>Loja<select id="c-loja" required></select></label>
+        <label>Dia<input type="date" id="c-data" required></label>
+        <div class="conf-numeros">
+          <div><small>Saldo no sistema</small><strong id="c-saldo">—</strong></div>
+          <label>Valor contado (R$)<input type="text" inputmode="decimal" id="c-contado" placeholder="0,00" required></label>
+          <div><small>Resultado</small><strong id="c-dif">—</strong></div>
+        </div>
+        <label>Observação<input type="text" id="c-obs" maxlength="300"></label>
+        <button class="btn primario" type="submit" data-pode-lancar>Salvar conferência</button>
+      </form>
+      <h2>Histórico de conferências</h2>
+      <div class="tabela-wrap"><table class="tabela" id="tabela-conf">
+        <thead><tr><th>Dia</th><th>Loja</th><th class="num">Sistema</th><th class="num">Contado</th><th class="num">Diferença</th><th>Observação</th><th>Registrado em</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <!-- RESUMO MENSAL -->
+    <section data-painel="relatorios" hidden>
+      <div class="linha-titulo">
+        <h1>Resumo mensal por loja</h1>
+        <div class="inline">
+          <label class="inline">Ano <select id="r-ano"></select></label>
+          <button class="btn" id="btn-csv-mensal">Exportar Excel (CSV)</button>
+          <button class="btn" id="btn-imprimir-mensal">Imprimir</button>
+        </div>
+      </div>
+      <div id="resumo-mensal"></div>
+    </section>
+
+    <!-- CONFIGURAÇÕES (admin) -->
+    <section data-painel="config" hidden>
+      <h1>Configurações</h1>
+      <h2>Saldo inicial por loja</h2>
+      <p class="dica">O saldo de cada loja é: saldo inicial + entradas − saídas a partir da data de início.</p>
+      <div class="tabela-wrap"><table class="tabela" id="tabela-lojas">
+        <thead><tr><th>Loja</th><th>Data de início</th><th>Saldo inicial (R$)</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+
+      <h2>Usuários</h2>
+      <form class="cartao filtros" id="form-usuario">
+        <label>Nome<input id="u-nome" required maxlength="80"></label>
+        <label>E-mail<input type="email" id="u-email" required></label>
+        <label>Perfil<select id="u-papel">
+          <option value="loja">Loja (só a própria loja)</option>
+          <option value="leitura">Consulta (vê as 3 lojas, não altera)</option>
+          <option value="admin">Administrador</option>
+        </select></label>
+        <label id="u-loja-label">Loja<select id="u-loja"></select></label>
+        <div class="filtros-acoes"><button class="btn primario" type="submit">Cadastrar usuário</button></div>
+      </form>
+      <div class="tabela-wrap"><table class="tabela" id="tabela-usuarios">
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Loja</th><th>Situação</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+
+      <h2>Importação do Datacar</h2>
+      <p class="dica">Automática a cada 30 minutos, das 8h às 20h30. Últimas execuções:</p>
+      <div class="tabela-wrap"><table class="tabela" id="tabela-imp">
+        <thead><tr><th>Início</th><th>Origem</th><th>Resultado</th><th>Mensagem</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+  </main>
+</div>
+
+<!-- DIÁLOGO: lançamento -->
+<dialog id="dlg-lanc">
+  <form method="dialog" id="form-lanc" class="dlg">
+    <h2 id="dlg-lanc-titulo">Novo lançamento</h2>
+    <div class="grade2">
+      <label>Data<input type="date" id="l-data" required></label>
+      <label>Loja<select id="l-loja" required></select></label>
+    </div>
+    <div class="tipo-escolha">
+      <label><input type="radio" name="l-tipo" value="entrada"> Entrada</label>
+      <label><input type="radio" name="l-tipo" value="saida" checked> Saída</label>
+    </div>
+    <label>Categoria<select id="l-categoria" required></select></label>
+    <label>Descrição<input id="l-descricao" maxlength="200"></label>
+    <div class="grade2">
+      <label>Valor (R$)<input type="text" inputmode="decimal" id="l-valor" placeholder="0,00" required></label>
+      <label>Responsável<input id="l-responsavel" maxlength="80" required></label>
+    </div>
+    <p class="dica" id="l-autoria"></p>
+    <p class="erro" id="l-erro" hidden></p>
+    <div class="dlg-acoes">
+      <button class="btn" value="cancelar" formnovalidate>Cancelar</button>
+      <button class="btn primario" id="l-salvar" value="salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- DIÁLOGO: confirmação -->
+<dialog id="dlg-confirma">
+  <form method="dialog" class="dlg">
+    <h2 id="confirma-titulo">Confirmar</h2>
+    <p id="confirma-texto"></p>
+    <div class="dlg-acoes">
+      <button class="btn" value="nao">Cancelar</button>
+      <button class="btn perigo" value="sim">Confirmar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- DIÁLOGO: senha -->
+<dialog id="dlg-senha">
+  <form method="dialog" class="dlg" id="form-senha">
+    <h2>Trocar minha senha</h2>
+    <label>Nova senha (mínimo 8 caracteres)<input type="password" id="s-nova" minlength="8" autocomplete="new-password"></label>
+    <label>Repita a nova senha<input type="password" id="s-repete" minlength="8" autocomplete="new-password"></label>
+    <p class="erro" id="s-erro" hidden></p>
+    <div class="dlg-acoes">
+      <button class="btn" value="cancelar" formnovalidate>Cancelar</button>
+      <button class="btn primario" value="salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- DIÁLOGO: aviso -->
+<dialog id="dlg-aviso">
+  <form method="dialog" class="dlg">
+    <h2 id="aviso-titulo"></h2>
+    <div id="aviso-texto"></div>
+    <div class="dlg-acoes"><button class="btn primario" value="ok">OK</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
