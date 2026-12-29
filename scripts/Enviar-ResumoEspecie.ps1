@@ -14,10 +14,19 @@ $Log = Join-Path $LogDir 'envios-whatsapp.log'
 function Write-Log($m) { Add-Content -Path $Log -Value ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $m) -Encoding UTF8 }
 
 try {
-    $resp = & (Join-Path $PSScriptRoot 'Chamar-Importacao.ps1') -Acao resumo | ConvertFrom-Json
-    if (-not $resp.texto) { throw "a função não devolveu o texto: $($resp | ConvertTo-Json -Compress)" }
+    $bruto = & (Join-Path $PSScriptRoot 'Chamar-Importacao.ps1') -Acao resumo
+    $resp = $bruto | ConvertFrom-Json
+    if (-not $resp.texto) { throw "a função não devolveu o texto: $bruto" }
     $texto = $resp.texto
-    if ($SemEnviar) { $texto; return }
+    # imagem do dashboard (se falhar, manda só o texto)
+    $dir = Join-Path $LogDir 'dashboard'
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    $json = Join-Path $dir 'resposta.json'; $png = Join-Path $dir 'dashboard.png'
+    [IO.File]::WriteAllText($json, $bruto, (New-Object Text.UTF8Encoding $false))
+    if (Test-Path $png) { Remove-Item $png -Force }
+    try { node (Join-Path $PSScriptRoot 'dashboard-whatsapp.mjs') $json $png | Out-Null } catch { Write-Log "AVISO: dashboard não gerado: $($_.Exception.Message)" }
+    $temImagem = Test-Path $png
+    if ($SemEnviar) { $texto; if ($temImagem) { "Imagem: $png" }; return }
 
     $cfg = Join-Path $PSScriptRoot 'destinos-especie.json'
     $destinos = if (Test-Path $cfg) { @((Get-Content $cfg -Raw -Encoding UTF8 | ConvertFrom-Json).destinos) } else { @('eu') }
@@ -27,7 +36,7 @@ try {
     try {
         foreach ($d in $destinos) {
             $alvo = if ($d -eq 'eu') { @() } elseif ($d -like 'grupo:*') { @('--grupo', $d.Substring(6)) } else { @('--para', $d) }
-            $saida = node wa.js enviar @alvo --texto $texto
+            $saida = if ($temImagem) { node wa.js enviar @alvo --arquivo $png --texto $texto } else { node wa.js enviar @alvo --texto $texto }
             if ($saida -notmatch '"ok":true') { $erros++ }
             Write-Log "[$d] importação ok=$($resp.ok) -> $saida"
             $saida

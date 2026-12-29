@@ -102,7 +102,34 @@ async function resumo(sb: ReturnType<typeof admin>, imp: { ok: boolean; mensagem
   }
   partes.push(`💰 *Total das 3 lojas: ${brl(total)}*`);
   if (!imp.ok) partes.push("", `⚠️ Falha ao importar do Datacar: ${imp.mensagem}`);
+  partes.push("", "_Fonte: Datacar via API (vendas em dinheiro) · saídas lançadas no sistema_");
   return partes.join("\n");
+}
+
+/** Números para o dashboard do WhatsApp: saldos, dia, 7 dias e saídas de hoje por categoria. */
+async function dadosPainel(sb: ReturnType<typeof admin>) {
+  const hoje = hojeBR();
+  const dias = Array.from({ length: 7 }, (_, i) => hojeBR(i - 6));
+  const series = await Promise.all(dias.map((d) => sb.rpc("saldos_lojas", { p_data: d }).then((r) => r.data ?? [])));
+  const { data: movs } = await sb.from("lancamentos").select("loja_id, tipo, categoria, valor, origem").eq("data", hoje);
+  const { data: lojas } = await sb.from("lojas").select("id, data_inicio");
+  const inicio = Object.fromEntries((lojas ?? []).map((l) => [l.id, l.data_inicio]));
+  const atual = series[6];
+  const porCategoria: Record<string, number> = {};
+  for (const m of movs ?? []) if (m.tipo === "saida") porCategoria[m.categoria] = (porCategoria[m.categoria] ?? 0) + Number(m.valor);
+  const { data: ult } = await sb.from("importacoes").select("terminado_em, ok").not("terminado_em", "is", null).order("id", { ascending: false }).limit(1);
+  return {
+    hoje,
+    gerado_em: new Date().toISOString(),
+    ultima_importacao: ult?.[0] ?? null,
+    lojas: atual.map((l: Record<string, unknown>) => ({
+      id: l.loja_id, nome: l.nome, saldo: Number(l.saldo), entradas: Number(l.entradas_dia), saidas: Number(l.saidas_dia),
+      vendas_dinheiro: (movs ?? []).filter((m) => m.loja_id === l.loja_id && m.origem === "crm").reduce((s, m) => s + Number(m.valor), 0),
+      serie: dias.map((d, i) => d < String(inicio[l.loja_id as string]) ? null : Number(series[i].find((x: Record<string, unknown>) => x.loja_id === l.loja_id)?.saldo ?? 0)),
+    })),
+    dias,
+    saidas_por_categoria: porCategoria,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -122,7 +149,7 @@ Deno.serve(async (req) => {
   if (acao === "resumo") {
     if (!ehAdmin) return json({ erro: "não autorizado" }, 403);
     const imp = await importar(sb, quem.tipo === "cron" ? "relatorio" : "manual");
-    return json({ ...imp, texto: await resumo(sb, imp) });
+    return json({ ...imp, texto: await resumo(sb, imp), dados: await dadosPainel(sb) });
   }
   return json({ erro: "ação desconhecida" }, 400);
 });
